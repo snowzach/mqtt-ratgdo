@@ -62,6 +62,7 @@ void setup(){
 	pinMode(STATUS_OBST, OUTPUT);
 	pinMode(INPUT_OBST, INPUT);
 
+	triggersArmedMillis = millis();
 	attachInterrupt(TRIGGER_OPEN,isrDoorOpen,CHANGE);
 	attachInterrupt(TRIGGER_CLOSE,isrDoorClose,CHANGE);
 	attachInterrupt(TRIGGER_LIGHT,isrLight,CHANGE);
@@ -272,10 +273,16 @@ void IRAM_ATTR isrDebounce(const char *type){
 	static unsigned long lastToggleLightTime = 0;
 	static bool lastDryContactDoorOpen = false;
 	static bool lastDryContactDoorClose = false;
+	// a release only counts if a press was recorded first
+	static bool openPressed = false;
+	static bool closePressed = false;
+	static bool lightPressed = false;
 	unsigned long currentMillis = millis();
 
-	// Prevent ISR during the first 2 seconds after reboot
-	if(currentMillis < 2000) return;
+	// Ignore the triggers for the first 2 seconds after the interrupts are attached.
+	// millis() since boot can't be used for this: the interrupts are attached after the
+	// blocking WiFi setup, by which time the first 2 seconds have usually already passed.
+	if(currentMillis - triggersArmedMillis < 2000) return;
 
 	if(strcmp(type, "openDoor") == 0){
 		if(controlProtocol == "drycontact"){
@@ -292,10 +299,14 @@ void IRAM_ATTR isrDebounce(const char *type){
 			if(digitalRead(TRIGGER_OPEN) == LOW){
 				// save the time of the falling edge
 				lastOpenDoorTime = currentMillis;
-			}else if(currentMillis - lastOpenDoorTime > 100 && currentMillis - lastOpenDoorTime < 10000){
+				openPressed = true;
+			}else if(openPressed){
+				openPressed = false;
 				// now see if the rising edge was between 100ms and 10 seconds after the falling edge
-				dryContactDoorOpen = true;
-				blink(true);
+				if(currentMillis - lastOpenDoorTime > 100 && currentMillis - lastOpenDoorTime < 10000){
+					dryContactDoorOpen = true;
+					blink(true);
+				}
 			}
 		}
 	}
@@ -315,10 +326,14 @@ void IRAM_ATTR isrDebounce(const char *type){
 			if(digitalRead(TRIGGER_CLOSE) == LOW){
 				// save the time of the falling edge
 				lastCloseDoorTime = currentMillis;
-			}else if(currentMillis - lastCloseDoorTime > 100 && currentMillis - lastCloseDoorTime < 10000){
+				closePressed = true;
+			}else if(closePressed){
+				closePressed = false;
 				// now see if the rising edge was between 100ms and 10 seconds after the falling edge
-				dryContactDoorClose = true;
-				blink(true);
+				if(currentMillis - lastCloseDoorTime > 100 && currentMillis - lastCloseDoorTime < 10000){
+					dryContactDoorClose = true;
+					blink(true);
+				}
 			}
 		}
 	}
@@ -327,9 +342,13 @@ void IRAM_ATTR isrDebounce(const char *type){
 		if(digitalRead(TRIGGER_LIGHT) == LOW){
 			// save the time of the falling edge
 			lastToggleLightTime = currentMillis;
-		}else if(currentMillis - lastToggleLightTime > 100 && currentMillis - lastToggleLightTime < 10000){
-			// now see if the rising edge was between 500ms and 10 seconds after the falling edge
-			dryContactToggleLight = true;
+			lightPressed = true;
+		}else if(lightPressed){
+			lightPressed = false;
+			// now see if the rising edge was between 100ms and 10 seconds after the falling edge
+			if(currentMillis - lastToggleLightTime > 100 && currentMillis - lastToggleLightTime < 10000){
+				dryContactToggleLight = true;
+			}
 		}
 	}
 }

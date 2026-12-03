@@ -92,6 +92,7 @@ unsigned long lastRX = 0;
 bool dryContactDoorOpen = false;
 bool dryContactDoorClose = false;
 bool dryContactToggleLight = false;
+unsigned long triggersArmedMillis = 0; // when the dry contact trigger interrupts were attached
 
 /********************************** FUNCTION DECLARATION *****************************************/
 void callback(char *topic, byte *payload, unsigned int length);
