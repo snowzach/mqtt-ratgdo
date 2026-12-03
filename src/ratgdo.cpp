@@ -545,6 +545,11 @@ void sendObstructionStatus(){
 void manageDisconnections(){
 	Serial.println("### MQTT DISCONNECTED ###");
 	setupComplete = false;
+
+	// The broker re-sends retained messages every time we (re)subscribe, so re-arm the
+	// retained message guard for every connection attempt, not only the first one after boot.
+	ignoredRetained = false;
+	setupCompleteMillis = millis();
 }
 
 /********************************** MQTT SUBSCRIPTIONS *****************************************/
