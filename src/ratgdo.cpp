@@ -534,7 +534,40 @@ void manageQueueSubscription(){
 }
 
 /********************************** MANAGE HARDWARE BUTTON *****************************************/
+// The bootstrapper blocks in a loop until WiFi is connected and relies entirely on the
+// SDK's auto reconnect, which does not always recover after the access point drops out.
+// It calls this function every 500ms while it waits (and once per MQTT connection
+// attempt), so use it as a watchdog: if WiFi stays down too long, restart.
+#ifndef WIFI_DOWN_RESTART_MS
+#define WIFI_DOWN_RESTART_MS 300000 // 5 minutes
+#endif
+
 void manageHardwareButton(){
+	static unsigned long wifiDownSince = 0;
+	static unsigned long lastCalled = 0;
+	static bool wifiDown = false;
+	unsigned long currentMillis = millis();
+
+	// not called for a while means the bootstrapper was not waiting, so this is a new outage
+	if(currentMillis - lastCalled > 5000) wifiDown = false;
+	lastCalled = currentMillis;
+
+	if(WiFi.status() == WL_CONNECTED){
+		wifiDown = false;
+		return;
+	}
+
+	if(!wifiDown){
+		wifiDown = true;
+		wifiDownSince = currentMillis;
+		return;
+	}
+
+	if(currentMillis - wifiDownSince > WIFI_DOWN_RESTART_MS){
+		Serial.println("WiFi has been down for too long, restarting...");
+		delay(100);
+		ESP.restart();
+	}
 }
 
 /********************************** MQTT CALLBACK *****************************************/
