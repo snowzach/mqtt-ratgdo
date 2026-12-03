@@ -742,7 +742,40 @@ void sync(){
 }
 
 // Door functions
+
+// open and close are sent to the opener as a toggle, so they are only safe when the
+// current door state is known. With security+ 2.0 the state is unknown after boot or a
+// query until the opener answers a status request; acting on it would move a door that
+// is already where it was asked to go (e.g. "close" opening a closed door).
+// Returns false if the state is still unknown after asking the opener for it.
+bool doorStateKnown(){
+	if(doorState != 0) return true;
+
+	// security+ 1.0 and dry contact setups can legitimately never learn the door state,
+	// so keep their existing behaviour
+	if(controlProtocol != "secplus2") return true;
+
+	Serial.println("Door state unknown, requesting status...");
+	getRollingCode("reboot2");
+	transmit(txSP2RollingCode,SECPLUS2_CODE_LEN);
+
+	unsigned long start = millis();
+	while(doorState == 0 && millis() - start < 1000){
+		gdoStateLoop();
+		yield();
+	}
+
+	if(doorState == 0){
+		Serial.println("Door state still unknown, ignoring command. Use toggle to move the door anyway.");
+		return false;
+	}
+
+	return true;
+}
+
 void openDoor(){
+	if(!doorStateKnown()) return;
+
 	if(doorStates[doorState] == "open" || doorStates[doorState] == "opening"){
 		Serial.print("The door is already ");
 		Serial.println(doorStates[doorState]);
@@ -753,6 +786,8 @@ void openDoor(){
 }
 
 void closeDoor(){
+	if(!doorStateKnown()) return;
+
 	if(doorStates[doorState] == "closed" || doorStates[doorState] == "closing"){
 		Serial.print("The door is already ");
 		Serial.println(doorStates[doorState]);

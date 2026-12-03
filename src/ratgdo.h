@@ -105,6 +105,7 @@ void transmit(byte* payload, unsigned int length);
 void sync();
 
 void toggleDoor();
+bool doorStateKnown();
 void openDoor();
 void closeDoor();
 void stopDoor();
